@@ -1,7 +1,7 @@
 import HLS from "hls-parser";
 import ivm from "isolated-vm";
 
-import { fetch, Request } from "undici";
+import { Agent, fetch, Request } from "undici";
 import { Innertube, Platform, Session, UniversalCache } from "youtubei.js";
 
 import { env } from "../../config.js";
@@ -25,6 +25,11 @@ Platform.shim.eval = async (data) => {
 
 const PLAYER_REFRESH_PERIOD = 1000 * 60 * 15; // ms
 const MINTER_REFRESH_PERIOD = 1000 * 60 * 60 * 6;
+
+// see #17
+const youtubeAgent = new Agent({
+    maxHeaderSize: env.httpMaxHeaderSize,
+});
 
 let innertube, lastRefreshedAt, innertubeRequestIp;
 let poMinter, poMinterLastRefresh = 0;
@@ -352,7 +357,7 @@ export default async function (o) {
 
                 return fetch(request, {
                     ...init,
-                    dispatcher: o.dispatcher
+                    dispatcher: o.dispatcher ?? youtubeAgent,
                 });
             },
             useSession,
