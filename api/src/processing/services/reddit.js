@@ -79,7 +79,7 @@ async function queryGQL(operation, operationHash, variables, accessToken, dispat
     const response = await fetch("https://gql-fed.reddit.com", {
         method: "POST",
         headers: {
-            "User-Agent": genericUserAgent,
+            "User-Agent": "Reddit/Version 2026.37.0/Build 2637050/Android 15",
             "Content-Type": "application/json",
             "Authorization": `Bearer ${accessToken}`,
         },
