@@ -345,9 +345,11 @@ export const runAPI = async (express, app, __dirname, isPrimary = true) => {
     randomizeCiphers();
     setInterval(randomizeCiphers, 1000 * 60 * 30); // shuffle ciphers every 30 minutes
 
-    env.subscribe(['externalProxy', 'httpProxyValues'], () => {
+    env.subscribe(['externalProxy', 'httpProxyValues', 'httpMaxHeaderSize'], () => {
         // TODO: remove env.externalProxy in a future version
-        const options = {};
+        const options = {
+            maxHeaderSize: env.httpMaxHeaderSize,
+        };
         if (env.externalProxy) {
             options.httpProxy = env.externalProxy;
         }

@@ -28,7 +28,7 @@ const initDOM = () => {
 	}
 };
 
-const fetchChallengeFromInnertube = async (yt) => {
+const fetchChallengeFromInnertube = async (yt, fetch) => {
 	const attestChallenge = await yt.getAttestationChallenge("ENGAGEMENT_TYPE_UNBOUND");
 	const challengeJsUrl = new URL(attestChallenge.bg_challenge.interpreter_url.private_do_not_access_or_else_trusted_resource_url_wrapped_value, "https://a");
 
@@ -66,7 +66,7 @@ export const getMinter = async ({ yt, fetch }) => {
 
 	// fallback to waa, I had some issues with innertube
 	// rate-limiting me here(..?)
-	const challenge = await fetchChallengeFromInnertube(yt)
+	const challenge = await fetchChallengeFromInnertube(yt, fetch)
 		.catch(() => fetchChallengeFromWaa(fetch));
 
 	new Function(challenge.code)();
