@@ -71,7 +71,10 @@ const printHeader = (service, padLen) => {
 
 // TODO: remove env.externalProxy in a future version
 setGlobalDispatcher(
-    new EnvHttpProxyAgent({ httpProxy: env.externalProxy || undefined })
+    new EnvHttpProxyAgent({
+        httpProxy: env.externalProxy || undefined,
+        maxHeaderSize: env.httpMaxHeaderSize,
+    })
 );
 
 env.streamLifespan = 10000;

@@ -148,11 +148,17 @@ export function createInternalStream(url, obj = {}, isSpecial) {
 
     let dispatcher = obj.dispatcher;
     if (obj.requestIP) {
-        dispatcher = freebind?.dispatcherFromIP(obj.requestIP, { strict: false })
+        dispatcher = freebind?.dispatcherFromIP(obj.requestIP, {
+            strict: false,
+            maxHeaderSize: env.httpMaxHeaderSize,
+        });
     }
 
     if (obj.proxyToUse) {
-        dispatcher = new ProxyAgent(obj.proxyToUse);
+        dispatcher = new ProxyAgent({
+            uri: obj.proxyToUse,
+            maxHeaderSize: env.httpMaxHeaderSize,
+        });
     }
 
     const streamID = nanoid();
