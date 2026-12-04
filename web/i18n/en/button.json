@@ -4,6 +4,8 @@
     "reset": "reset",
     "done": "done",
     "download.audio": "download audio",
+    "download.all": "download all",
+    "download.selected": "download selected",
     "download": "download",
     "share": "share",
     "copy": "copy",

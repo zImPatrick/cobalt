@@ -142,6 +142,8 @@ export const savingHandler = async ({ url, request, oldTaskId }: SavingHandlerAr
             id: "download-picker",
             type: "picker",
             items: response.picker,
+            audioFilename: response.audioFilename,
+            request: selectedRequest,
             buttons,
         });
     }
