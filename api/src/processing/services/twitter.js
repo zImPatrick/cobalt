@@ -144,10 +144,15 @@ const requestTweet = async(dispatcher, tweetId, token, cookie) => {
 }
 
 const parseCard = (cardOuter) => {
-    const card = JSON.parse(
-      (cardOuter?.legacy?.binding_values[0].value
-       || cardOuter?.binding_values?.unified_card)?.string_value,
-    );
+    let card;
+    try {
+        card = JSON.parse(
+          (cardOuter?.legacy?.binding_values?.[0]?.value
+           || cardOuter?.binding_values?.unified_card)?.string_value,
+        );
+    } catch {
+        return;
+    }
 
     if (!["video_website", "image_website"].includes(card?.type)
         || !card?.media_entities
@@ -157,6 +162,24 @@ const parseCard = (cardOuter) => {
 
     const mediaId = card.component_objects?.media_1?.data?.id;
     return [card.media_entities[mediaId]];
+};
+
+const unwrapGraphqlTweet = (result) => {
+    if (result?.__typename === "TweetWithVisibilityResults") return result.tweet;
+    if (result?.__typename === "Tweet") return result;
+};
+
+const extractGraphqlTweetMedia = (tweet) => {
+    if (tweet?.card?.legacy?.binding_values?.length) {
+        const cardMedia = parseCard(tweet.card);
+        if (cardMedia?.length) return cardMedia;
+    }
+    return tweet?.legacy?.extended_entities?.media;
+};
+
+const extractSyndicationMedia = (tweet) => {
+    if (tweet?.mediaDetails?.length) return tweet.mediaDetails;
+    if (tweet?.card) return parseCard(tweet.card);
 };
 
 const extractGraphqlMedia = async (thread, dispatcher, id, guestToken, cookie) => {
@@ -192,19 +215,19 @@ const extractGraphqlMedia = async (thread, dispatcher, id, guestToken, cookie) =
         return { error: "content.post.unavailable" }
     }
 
-    let baseTweet = tweetResult.legacy,
-        repostedTweet = baseTweet?.retweeted_status_result?.result.legacy.extended_entities;
+    const tweet = unwrapGraphqlTweet(tweetResult);
+    const repostedTweet = unwrapGraphqlTweet(tweet?.legacy?.retweeted_status_result?.result);
+    const quotedTweet = unwrapGraphqlTweet(
+        repostedTweet?.quoted_status_result?.result ?? tweet?.quoted_status_result?.result
+    );
 
-    if (tweetTypename === "TweetWithVisibilityResults") {
-        baseTweet = tweetResult.tweet.legacy;
-        repostedTweet = baseTweet?.retweeted_status_result?.result.tweet.legacy.extended_entities;
-    }
+    const repostedMedia = extractGraphqlTweetMedia(repostedTweet);
+    if (repostedMedia?.length) return repostedMedia;
 
-    if (tweetResult.card?.legacy?.binding_values?.length) {
-        return parseCard(tweetResult.card);
-    }
+    const ownMedia = extractGraphqlTweetMedia(tweet);
+    if (ownMedia?.length) return ownMedia;
 
-    return (repostedTweet?.media || baseTweet?.extended_entities?.media);
+    return extractGraphqlTweetMedia(quotedTweet);
 }
 
 export default async function({ id, index, toGif, dispatcher, alwaysProxy, subtitleLang }) {
@@ -235,12 +258,13 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
             tweet = await requestSyndication(dispatcher, id);
             tweet = await tweet.json();
 
-            if (tweet?.card) {
-                media = parseCard(tweet.card);
+            const syndicationMedia =
+                extractSyndicationMedia(tweet) ??
+                extractSyndicationMedia(tweet?.quoted_tweet);
+            if (syndicationMedia?.length) {
+                media = syndicationMedia;
             }
         } catch {}
-
-        media = tweet?.mediaDetails ?? media;
     }
 
     if (!media || 'error' in media) {
