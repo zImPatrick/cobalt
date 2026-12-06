@@ -1,3 +1,4 @@
+import { logger } from "../util/logger.js";
 import { strict as assert } from "node:assert";
 import { ProxyAgent } from "undici";
 
@@ -36,14 +37,27 @@ const MAX_RETRY_AMOUNT = 5;
 
 let freebind;
 
-export default async function match({ host, patternMatch, params, authType, retryCount = 0 }) {
+export default async function match({
+    host,
+    patternMatch,
+    params,
+    authType,
+    retryCount = 0,
+}) {
     const { url } = params;
     assert(url instanceof URL);
+
+    // this makes all logs have additional context of the module etc
+    const log = logger.child({
+        module: "match",
+        service: host,
+        retryCount,
+    });
     let dispatcher, requestIP, proxyToUse;
 
     if (env.freebindCIDR) {
         if (!freebind) {
-            freebind = await import('freebind');
+            freebind = await import("freebind");
         }
 
         requestIP = freebind.ip.random(env.freebindCIDR);
@@ -55,10 +69,11 @@ export default async function match({ host, patternMatch, params, authType, retr
 
     if (env.sourceIps) {
         if (!freebind) {
-            freebind = await import('freebind');
+            freebind = await import("freebind");
         }
 
-        requestIP = env.sourceIps[Math.floor(Math.random() * env.sourceIps.length)];
+        requestIP =
+            env.sourceIps[Math.floor(Math.random() * env.sourceIps.length)];
         dispatcher = freebind.dispatcherFromIP(requestIP, {
             strict: false,
             maxHeaderSize: env.httpMaxHeaderSize,
@@ -66,7 +81,8 @@ export default async function match({ host, patternMatch, params, authType, retr
     }
 
     if (env.proxies) {
-        proxyToUse = env.proxies[Math.floor(Math.random() * env.proxies.length)];
+        proxyToUse =
+            env.proxies[Math.floor(Math.random() * env.proxies.length)];
         dispatcher = new ProxyAgent({
             uri: proxyToUse,
             maxHeaderSize: env.httpMaxHeaderSize,
@@ -80,17 +96,21 @@ export default async function match({ host, patternMatch, params, authType, retr
 
         if (!testers[host]) {
             return createResponse("error", {
-                code: "error.api.service.unsupported"
+                code: "error.api.service.unsupported",
             });
         }
-        if (!(testers[host](patternMatch))) {
+        if (!testers[host](patternMatch)) {
             return createResponse("error", {
                 code: "error.api.link.unsupported",
                 context: {
                     service: friendlyServiceName(host),
-                }
+                },
             });
         }
+
+        // for privacy, i dont wanna log urls,
+        // but if you are a dev, just add it here.
+        log.debug("Matched service");
 
         // youtubeHLS will be fully removed in the future
         let youtubeHLS = params.youtubeHLS;
@@ -111,7 +131,7 @@ export default async function match({ host, patternMatch, params, authType, retr
                     toGif: !!params.convertGif,
                     alwaysProxy: params.alwaysProxy,
                     dispatcher,
-                    subtitleLang
+                    subtitleLang,
                 });
                 break;
 
@@ -128,7 +148,7 @@ export default async function match({ host, patternMatch, params, authType, retr
             case "ok":
                 r = await ok({
                     id: patternMatch.id,
-                    quality: params.videoQuality
+                    quality: params.videoQuality,
                 });
                 break;
 
@@ -151,7 +171,7 @@ export default async function match({ host, patternMatch, params, authType, retr
                     subtitleLang,
                     alwaysProxy: params.alwaysProxy,
                     requestIP,
-                }
+                };
 
                 if (url.hostname === "music.youtube.com" || isAudioOnly) {
                     fetchInfo.quality = "1080";
@@ -190,7 +210,7 @@ export default async function match({ host, patternMatch, params, authType, retr
                 r = await tumblr({
                     id: patternMatch.id,
                     user: patternMatch.user,
-                    url
+                    url,
                 });
                 break;
 
@@ -218,14 +238,14 @@ export default async function match({ host, patternMatch, params, authType, retr
                     ...patternMatch,
                     quality: params.videoQuality,
                     alwaysProxy: params.alwaysProxy,
-                    dispatcher
-                })
+                    dispatcher,
+                });
                 break;
 
             case "pinterest":
                 r = await pinterest({
                     id: patternMatch.id,
-                    shortLink: patternMatch.shortLink || false
+                    shortLink: patternMatch.shortLink || false,
                 });
                 break;
 
@@ -273,7 +293,7 @@ export default async function match({ host, patternMatch, params, authType, retr
                     subtitleLang,
                 });
                 break;
-            
+
             case "medal":
                 r = await medal({
                     game: patternMatch.game,
@@ -284,7 +304,7 @@ export default async function match({ host, patternMatch, params, authType, retr
             case "facebook":
                 r = await facebook({
                     ...patternMatch,
-                    dispatcher
+                    dispatcher,
                 });
                 break;
 
@@ -292,7 +312,7 @@ export default async function match({ host, patternMatch, params, authType, retr
                 r = await bluesky({
                     ...patternMatch,
                     alwaysProxy: params.alwaysProxy,
-                    dispatcher
+                    dispatcher,
                 });
                 break;
 
@@ -305,7 +325,7 @@ export default async function match({ host, patternMatch, params, authType, retr
 
             default:
                 return createResponse("error", {
-                    code: "error.api.service.unsupported"
+                    code: "error.api.service.unsupported",
                 });
         }
 
@@ -315,22 +335,34 @@ export default async function match({ host, patternMatch, params, authType, retr
         }
 
         if (r.error && r.critical) {
+            log.error(
+                {
+                    code: r.error,
+                },
+                "Critical error",
+            );
             return createResponse("critical", {
                 code: `error.api.${r.error}`,
-            })
+            });
         }
 
         if (r.error) {
             if (r.retry) {
                 if (++retryCount < MAX_RETRY_AMOUNT)
-                    return await match({ host, patternMatch, params, authType, retryCount });
+                    return await match({
+                        host,
+                        patternMatch,
+                        params,
+                        authType,
+                        retryCount,
+                    });
             }
             let context;
-            switch(r.error) {
+            switch (r.error) {
                 case "content.too_long":
                     context = {
                         limit: parseFloat((env.durationLimit / 60).toFixed(2)),
-                    }
+                    };
                     break;
 
                 case "fetch.fail":
@@ -340,20 +372,23 @@ export default async function match({ host, patternMatch, params, authType, retr
                 case "content.video.unavailable":
                     context = {
                         service: friendlyServiceName(host),
-                    }
+                    };
                     break;
             }
 
             return createResponse("error", {
                 code: `error.api.${r.error}`,
                 context,
-            })
+            });
         }
 
         let localProcessing = params.localProcessing;
         const lpEnv = env.forceLocalProcessing;
-        const shouldForceLocal = lpEnv === "always" || (lpEnv === "session" && ["session", "none"].includes(authType));
-        const localDisabled = (!localProcessing || localProcessing === "disabled");
+        const shouldForceLocal =
+            lpEnv === "always" ||
+            (lpEnv === "session" && ["session", "none"].includes(authType));
+        const localDisabled =
+            !localProcessing || localProcessing === "disabled";
 
         if (shouldForceLocal && localDisabled) {
             localProcessing = "preferred";
@@ -373,13 +408,14 @@ export default async function match({ host, patternMatch, params, authType, retr
             audioBitrate: params.audioBitrate,
             alwaysProxy: params.alwaysProxy || localProcessing === "forced",
             localProcessing,
-        })
-    } catch {
+        });
+    } catch (err) {
+        log.error({ err }, "Unhandled error!!");
         return createResponse("error", {
             code: "error.api.fetch.critical",
             context: {
                 service: friendlyServiceName(host),
-            }
-        })
+            },
+        });
     }
 }
