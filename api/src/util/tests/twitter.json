@@ -226,5 +226,14 @@
             "code": 200,
             "status": "redirect"
         }
+    },
+    {
+        "name": "photo in a quoted tweet",
+        "url": "https://x.com/notvanessa1/status/1466502796220329985",
+        "params": {},
+        "expected": {
+            "code": 200,
+            "status": "tunnel"
+        }
     }
 ]
