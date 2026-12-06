@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { logger } from "./util/logger.js";
 
 import express from "express";
 import cluster from "node:cluster";
@@ -7,7 +8,6 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 import { env, isCluster } from "./config.js"
-import { Red } from "./misc/console-text.js";
 import { initCluster } from "./misc/cluster.js";
 import { setupEnvWatcher } from "./core/env.js";
 
@@ -22,16 +22,16 @@ if (env.apiURL) {
     const { runAPI } = await import("./core/api.js");
 
     if (isCluster) {
-       await initCluster();
+        logger.info("Initializing cluster");
+        await initCluster();
     }
 
     if (env.envFile) {
+        logger.debug("Starting environment watcher");
         setupEnvWatcher();
     }
 
     runAPI(express, app, __dirname, cluster.isPrimary);
 } else {
-    console.log(
-        Red("API_URL env variable is missing, cobalt api can't start.")
-    )
+    logger.fatal("API_URL env variable is missing, cobalt api can't start.");
 }
