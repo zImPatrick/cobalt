@@ -3,6 +3,14 @@ if you're reading this, you are probably interested in contributing to cobalt, w
 
 this document serves as a guide to help you make contributions that we can merge into the cobalt codebase.
 
+## contributing with ai
+you're allowed to use llms to contribute to this fork of cobalt, however:
+- when sending prs, **you** have to understand the code you're contributing and should be able to take responsibility for it
+- you should be open about the usage of an llm and disclose what model(s) you used during development (e.g. in an `Assisted-By` tag or in the description of a PR, slugs like `qwen3.8-flash` are enough)
+- you should continue following the same clean code guidelines you would when normally writing code
+- descriptions on pull requests and issues should still be written by you, not by an llm
+
+<!--
 ## translations
 we are currently accepting translations via the [i18n platform](https://i18n.imput.net).
 
@@ -21,6 +29,7 @@ before translating a piece of text, check that no one has made a translation yet
 if no one has submitted a translation, or the submitted translation seems wrong to you, you can submit your translation by clicking the **Suggest** button for each individual string, which sends it off for human review. we will then check it to to ensure no malicious translations are submitted, and add it to cobalt.
 
 if any translation string's meaning seems unclear to you, please leave a comment on the *Comments* tab, and we will either add an explanation or a screenshot.
+-->
 
 ## adding features or support for services
 before putting in the effort to implement a feature, it's worth considering whether it would be appropriate to add it to cobalt. the cobalt api is built to assist people **only with downloading freely accessible content**. other functionality, such as:
