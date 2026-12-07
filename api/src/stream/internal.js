@@ -92,10 +92,16 @@ async function handleChunkedStream(streamInfo, res) {
 
         const stream = Readable.from(generator);
 
-        for (const headerName of ['content-type', 'content-length']) {
-            const headerValue = req.headers.get(headerName);
-            if (headerValue) res.setHeader(headerName, headerValue);
+        const contentType = req.headers.get('content-type');
+        if (contentType) res.setHeader('content-type', contentType);
+
+        let totalSize = req.headers.get('content-length');
+        if (req.headers.has('content-range')) {
+            const range = req.headers.get('content-range');
+            const size = range.split("/")?.[1];
+            if (size) totalSize = size;
         }
+        if (totalSize) res.setHeader('content-length', totalSize);
 
         pipe(stream, res, cleanup);
     } catch {
