@@ -62,6 +62,8 @@ export const loadEnvs = (env = process.env) => {
     }
 
     return {
+        logLevel: env.LOG_LEVEL || "info",
+
         apiURL: env.API_URL || '',
         apiPort: env.API_PORT || 9000,
         tunnelPort: env.API_PORT || 9000,
