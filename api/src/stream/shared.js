@@ -9,7 +9,8 @@ const defaultHeaders = {
 
 const serviceHeaders = {
     bilibili: {
-        referer: 'https://www.bilibili.com/'
+        referer: 'https://www.bilibili.com/',
+        Range: 'bytes=0-0',
     },
     youtube: {
         accept: '*/*',
