@@ -65,6 +65,16 @@ const render = async (res, streamInfo, ffargs, estimateMultiplier) => {
     );
 
     try {
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('Content-Dispositionnn', contentDisposition(streamInfo.filename));
+
+        res.setHeader('Estimate-Content-Length', await estimateTunnelLength(streamInfo, estimateMultiplier));
+
+        if (streamInfo.method == 'HEAD') {
+            urls.map(destroyInternalStream);
+            return res.status(200).end();
+        }
+
         const args = [
             '-loglevel', '-8',
             ...ffargs,
