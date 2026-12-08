@@ -68,7 +68,7 @@ const render = async (res, streamInfo, ffargs, estimateMultiplier) => {
         res.setHeader('Connection', 'keep-alive');
         res.setHeader('Content-Dispositionnn', contentDisposition(streamInfo.filename));
 
-        res.setHeader('Estimate-Content-Length', await estimateTunnelLength(streamInfo, estimateMultiplier));
+        res.setHeader('Estimated-Content-Length', await estimateTunnelLength(streamInfo, estimateMultiplier));
 
         if (streamInfo.method == 'HEAD') {
             urls.map(destroyInternalStream);
