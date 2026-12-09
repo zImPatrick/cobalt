@@ -297,13 +297,13 @@ export default function instagram(obj) {
         return { error: "fetch.empty" };
     }
 
-    function extractOldPost(data, id, alwaysProxy) {
+    async function extractOldPost(data, id, alwaysProxy) {
         const shortcodeMedia = data?.gql_data?.shortcode_media || data?.gql_data?.xdt_shortcode_media;
         const sidecar = shortcodeMedia?.edge_sidecar_to_children;
 
         if (sidecar) {
-            const picker = sidecar.edges.filter(e => e.node?.display_url)
-                .map((e, i) => {
+            const picker = await Promise.all(sidecar.edges.filter(e => e.node?.display_url)
+                .map(async (e, i) => {
                     // if extracted from HTML embed, the first GraphVideo node from a "multipost" post sometimes
                     // reports `is_video` without a `video_url`. this also breaks the official Instagram "multipost" embed.
                     const type = e.node?.is_video && e.node?.video_url ? "video" : "photo";
@@ -318,7 +318,7 @@ export default function instagram(obj) {
                     let itemExt = type === "video" ? "mp4" : "jpg";
 
                     let proxyFile;
-                    if (alwaysProxy) proxyFile = createStream({
+                    if (alwaysProxy) proxyFile = await createStream({
                         service: "instagram",
                         type: "proxy",
                         url,
@@ -330,14 +330,14 @@ export default function instagram(obj) {
                         url: proxyFile || url,
                         /* thumbnails have `Cross-Origin-Resource-Policy`
                         ** set to `same-origin`, so we need to proxy them */
-                        thumb: createStream({
+                        thumb: await createStream({
                             service: "instagram",
                             type: "proxy",
                             url: e.node?.display_url,
                             filename: `instagram_${id}_${i + 1}.jpg`
                         })
                     }
-                });
+                }));
 
             if (picker.length) return { picker }
         }
@@ -359,11 +359,11 @@ export default function instagram(obj) {
         }
     }
 
-    function extractNewPost(data, id, alwaysProxy) {
+    async function extractNewPost(data, id, alwaysProxy) {
         const carousel = data.carousel_media;
         if (carousel) {
-            const picker = carousel.filter(e => e?.image_versions2)
-                .map((e, i) => {
+            const picker = await Promise.all(carousel.filter(e => e?.image_versions2)
+                .map(async (e, i) => {
                     const type = e.video_versions ? "video" : "photo";
                     const imageUrl = e.image_versions2.candidates[0].url;
 
@@ -376,7 +376,7 @@ export default function instagram(obj) {
                     }
 
                     let proxyFile;
-                    if (alwaysProxy) proxyFile = createStream({
+                    if (alwaysProxy) proxyFile = await createStream({
                         service: "instagram",
                         type: "proxy",
                         url,
@@ -388,14 +388,14 @@ export default function instagram(obj) {
                         url: proxyFile || url,
                         /* thumbnails have `Cross-Origin-Resource-Policy`
                         ** set to `same-origin`, so we need to always proxy them */
-                        thumb: createStream({
+                        thumb: await createStream({
                             service: "instagram",
                             type: "proxy",
                             url: imageUrl,
                             filename: `instagram_${id}_${i + 1}.jpg`
                         })
                     }
-                });
+                }));
 
             if (picker.length) return { picker }
         } else if (data.video_versions) {
@@ -452,9 +452,9 @@ export default function instagram(obj) {
         }
 
         if (data?.gql_data) {
-            result = extractOldPost(data, id, alwaysProxy)
+            result = await extractOldPost(data, id, alwaysProxy)
         } else {
-            result = extractNewPost(data, id, alwaysProxy)
+            result = await extractNewPost(data, id, alwaysProxy)
         }
 
         if (result) return result;

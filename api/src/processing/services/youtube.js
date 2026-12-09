@@ -269,8 +269,8 @@ const fetchPost = async (yt, o) => {
     const [ post ] = postFeed.posts;
     switch (post.attachment?.type) {
         case "PostMultiImage":
-            const picker = post.attachment.images.map((image, i) => {
-                const proxiedImage = createStream({
+            const picker = await Promise.all(post.attachment.images.map(async (image, i) => {
+                const proxiedImage = await createStream({
                     service: "youtube",
                     type: "proxy",
                     url: fixImageResolution(image.image[0].url),
@@ -281,7 +281,7 @@ const fetchPost = async (yt, o) => {
                     type: "photo",
                     url: proxiedImage
                 };
-            });
+            }));
 
             return { picker };
         case "BackstageImage":
