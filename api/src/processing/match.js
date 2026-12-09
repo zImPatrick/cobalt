@@ -370,7 +370,7 @@ export default async function match({ host, patternMatch, params, authType, retr
             localProcessing = "preferred";
         }
 
-        return matchAction({
+        return await matchAction({
             r,
             host,
             audioFormat: params.audioFormat,
