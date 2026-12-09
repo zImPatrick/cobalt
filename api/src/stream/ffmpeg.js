@@ -65,6 +65,16 @@ const render = async (res, streamInfo, ffargs, estimateMultiplier) => {
     );
 
     try {
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('Content-Disposition', contentDisposition(streamInfo.filename));
+
+        res.setHeader('Estimated-Content-Length', await estimateTunnelLength(streamInfo, estimateMultiplier));
+
+        if (streamInfo.method === 'HEAD') {
+            urls.map(destroyInternalStream);
+            return res.status(200).end();
+        }
+
         const args = [
             '-loglevel', '-8',
             ...ffargs,
@@ -83,14 +93,6 @@ const render = async (res, streamInfo, ffargs, estimateMultiplier) => {
         });
 
         const [,,, muxOutput] = process.stdio;
-
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('Content-Disposition', contentDisposition(streamInfo.filename));
-
-        res.setHeader(
-            'Estimated-Content-Length',
-            await estimateTunnelLength(streamInfo, estimateMultiplier)
-        );
 
         pipe(muxOutput, res, shutdown);
 
