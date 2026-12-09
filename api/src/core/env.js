@@ -132,6 +132,7 @@ export const loadEnvs = (env = process.env) => {
         useSystemFFmpeg: env.USE_SYSTEM_FFMPEG === "1",
 
         customInnertubeClient: env.CUSTOM_INNERTUBE_CLIENT,
+        fallbackCustomInnertubeClient: env.FALLBACK_CUSTOM_INNERTUBE_CLIENT,
         ytSessionServer: env.YOUTUBE_SESSION_SERVER,
         ytSessionReloadInterval: 300,
         ytSessionInnertubeClient: env.YOUTUBE_SESSION_INNERTUBE_CLIENT,
@@ -174,6 +175,12 @@ export const validateEnvs = async (env) => {
         console.error("CUSTOM_INNERTUBE_CLIENT is invalid. Provided client is not supported.");
         console.error(`Supported clients are: ${Constants.SUPPORTED_CLIENTS.join(', ')}\n`);
         throw new Error("Invalid CUSTOM_INNERTUBE_CLIENT");
+    }
+
+    if (env.fallbackCustomInnertubeClient && !Constants.SUPPORTED_CLIENTS.includes(env.fallbackCustomInnertubeClient)) {
+        console.error("FALLBACK_CUSTOM_INNERTUBE_CLIENT is invalid. Provided client is not supported.");
+        console.error(`Supported clients are: ${Constants.SUPPORTED_CLIENTS.join(', ')}\n`);
+        throw new Error("Invalid FALLBACK_CUSTOM_INNERTUBE_CLIENT");
     }
 
     if (env.forceLocalProcessing && !forceLocalProcessingOptions.includes(env.forceLocalProcessing)) {

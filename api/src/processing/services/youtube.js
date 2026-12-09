@@ -139,7 +139,11 @@ const cloneInnertube = async (customFetch, useSession, requestIP) => {
             }
 
             const { minter } = await poMinter;
-            innertube.session.po_token = await minter.mintAsWebsafeString(innertube.session.context.client.visitorData);
+            const poToken = await minter.mintAsWebsafeString(innertube.session.context.client.visitorData);
+            innertube.session.po_token = poToken;
+            if (innertube.session.player) {
+                innertube.session.player.po_token = poToken;
+            }
         }
 
         innertubeRequestIp = requestIP;
@@ -372,11 +376,10 @@ export default async function (o) {
         return await fetchPost(yt, o);
     }
 
-    let info;
-    try {
+    const fetchPlayer = (client) => {
         const args = {
             videoId: o.id,
-            client: innertubeClient,
+            client,
             parse: true,
             playbackContext: {
                 contentPlaybackContext: {
@@ -388,7 +391,7 @@ export default async function (o) {
             }
         };
 
-        if (innertubeClient === "WEB_EMBEDDED" && encryptedHostFlags) {
+        if (client === "WEB_EMBEDDED" && encryptedHostFlags) {
             args.playbackContext.contentPlaybackContext.encryptedHostFlags = encryptedHostFlags;
         }
 
@@ -398,10 +401,29 @@ export default async function (o) {
             };
         }
 
-        if (env.ytUseOnesie) {
-            info = await getBasicInfo(yt, args);
+        if (env.ytUseOnesie && client !== "IOS") {
+            return getBasicInfo(yt, args);
         } else {
-            info = await yt.actions.execute("/player", args);
+            return yt.actions.execute("/player", args);
+        }
+    };
+
+    let info;
+    try {
+        info = await fetchPlayer(innertubeClient);
+
+        const fallbackClient = env.fallbackCustomInnertubeClient || "YTKIDS";
+        if (
+            ["VISIONOS", "ANDROID_VR"].includes(innertubeClient)
+            && fallbackClient !== innertubeClient
+            && info?.playability_status?.status === "UNPLAYABLE"
+            && info?.playability_status?.reason === "This video is not available"
+        ) {
+            const fallbackInfo = await fetchPlayer(fallbackClient).catch(() => null);
+            if (fallbackInfo?.playability_status?.status === "OK") {
+                info = fallbackInfo;
+                innertubeClient = fallbackClient;
+            }
         }
     } catch (e) {
         if (e?.info) {
