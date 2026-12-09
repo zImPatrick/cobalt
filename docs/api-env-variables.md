@@ -14,6 +14,8 @@ this document is not final and will expand over time. feel free to improve it!
 | DISABLED_SERVICES      |         | `bilibili,youtube`                    |
 | FORCE_LOCAL_PROCESSING | `never` | `always`                              |
 | API_ENV_FILE           |         | `/.env`                               |
+| LOG_LEVEL              | `info`  | `fatal`                               |
+| LOG_PRETTIFY           |         | `true`                                |
 
 [*view details*](#general)
 
@@ -121,6 +123,12 @@ the value is a string: `never` (default), `session`, or `always`:
 
 ### API_ENV_FILE
 the URL or local path to a `key=value`-style environment variable file. this is used for dynamically reloading environment variables. **not all environment variables are able to be updated by this.** (e.g. the ratelimiters are instantiated when starting cobalt, and cannot be changed)
+
+### LOG_LEVEL
+the log level passed to pino, the logger used in this fork. valid values: `silent`, `fatal`, `error`, `warn`, `info`, `debug`, `trace`
+
+### LOG_PRETTIFY
+sends logs to `pino-pretty`, which prettifies log output when set to `true`
 
 ## networking
 [*jump to the table*](#networking-vars)

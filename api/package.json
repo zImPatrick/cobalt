@@ -38,6 +38,8 @@
         "isolated-vm": "^6.1.2",
         "mime": "^4.1.0",
         "nanoid": "^5.1.15",
+        "pino": "^9.14.0",
+        "pino-pretty": "^13.2.0",
         "set-cookie-parser": "2.7.3",
         "undici": "^6.27.0",
         "url-pattern": "1.0.3",
