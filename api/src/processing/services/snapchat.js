@@ -80,12 +80,12 @@ async function getStory(username, storyId, alwaysProxy) {
         const defaultStory = data?.props?.pageProps?.curatedHighlights?.[0];
         if (defaultStory) {
             return {
-                picker: defaultStory.snapList.map(snap => {
+                picker: await Promise.all(defaultStory.snapList.map(async snap => {
                     const snapType = snap.snapMediaType === 0 ? "photo" : "video";
                     const snapExt = snapType === "video" ? "mp4" : "jpg";
                     let snapUrl = snap.snapUrls.mediaUrl;
 
-                    const proxy = createStream({
+                    const proxy = await createStream({
                         service: "snapchat",
                         type: "proxy",
                         url: snapUrl,
@@ -93,7 +93,7 @@ async function getStory(username, storyId, alwaysProxy) {
                     });
 
                     let thumbProxy;
-                    if (snapType === "video") thumbProxy = createStream({
+                    if (snapType === "video") thumbProxy = await createStream({
                         service: "snapchat",
                         type: "proxy",
                         url: snap.snapUrls.mediaPreviewUrl.value,
@@ -106,7 +106,7 @@ async function getStory(username, storyId, alwaysProxy) {
                         url: snapUrl,
                         thumb: thumbProxy || proxy,
                     }
-                })
+                }))
             }
         }
     }

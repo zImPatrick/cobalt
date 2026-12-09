@@ -351,10 +351,10 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
             const proxyThumb = (url, i) =>
                 proxyMedia(url, `twitter_${id}_${i + 1}.${getFileExt(url)}`);
 
-            const picker = media.map((content, i) => {
+            const picker = await Promise.all(media.map(async (content, i) => {
                 if (content.type === "photo") {
                     let url = `${content.media_url_https}?name=4096x4096`;
-                    let proxiedImage = proxyThumb(url, i);
+                    let proxiedImage = await proxyThumb(url, i);
 
                     if (alwaysProxy) url = proxiedImage;
 
@@ -373,22 +373,22 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
                 if (shouldRenderGif) type = "gif";
 
                 if (needsFixing(content) || shouldRenderGif) {
-                    url = createStream({
+                    url = await createStream({
                         service: "twitter",
                         type: shouldRenderGif ? "gif" : "remux",
                         url,
                         filename: videoFilename,
                     })
                 } else if (alwaysProxy) {
-                    url = proxyMedia(url, videoFilename);
+                    url = await proxyMedia(url, videoFilename);
                 }
 
                 return {
                     type,
                     url,
-                    thumb: proxyThumb(content.media_url_https, i),
+                    thumb: await proxyThumb(content.media_url_https, i),
                 }
-            });
+            }));
             return { picker };
     }
 }
