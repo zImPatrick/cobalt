@@ -397,7 +397,7 @@ export default async function (o) {
             };
         }
 
-        return env.ytUseOnesie
+        return env.ytUseOnesie && client !== "IOS"
             ? getBasicInfo(yt, args)
             : yt.actions.execute("/player", args);
     };
