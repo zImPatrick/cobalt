@@ -64,6 +64,8 @@ this document is not final and will expand over time. feel free to improve it!
 | name                             | value example            |
 |:---------------------------------|:-------------------------|
 | CUSTOM_INNERTUBE_CLIENT          | `IOS`                    |
+| FALLBACK_CUSTOM_INNERTUBE_CLIENT | `IOS`                    
+|
 | YOUTUBE_SESSION_SERVER           | `http://localhost:8080/` |
 | YOUTUBE_SESSION_INNERTUBE_CLIENT | `WEB_EMBEDDED`           |
 | YOUTUBE_ALLOW_BETTER_AUDIO       | `1`                      |
@@ -261,6 +263,11 @@ the value is a number, either `0` or `1`.
 innertube client that will be used instead of the default one.
 
 the value is a string.
+
+### FALLBACK_CUSTOM_INNERTUBE_CLIENT
+fallback innertube client used when `CUSTOM_INNERTUBE_CLIENT` is set to `VISIONOS` or `ANDROID_VR` and youtube returns `UNPLAYABLE` (for example, made for kids videos, which are blocked on 13+ vr clients).
+
+the value is a string: `IOS`, `ANDROID`, or `WEB`.
 
 ### YOUTUBE_SESSION_SERVER
 URL to an instance of [yt-session-generator](https://github.com/imputnet/yt-session-generator). used for automatically pulling `poToken` & `visitor_data` for youtube. can be local or remote.
