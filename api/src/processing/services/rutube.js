@@ -57,7 +57,9 @@ export default async function(obj) {
             next: delta(quality, next.resolution.height)
         };
 
-        return diff.prev < diff.next ? prev : next;
+        // prefer regional. if the diff is the same for both, prefer prev
+        // which in rutube is the regional cdn
+        return diff.prev <= diff.next ? prev : next;
     });
 
     const fileMetadata = {
