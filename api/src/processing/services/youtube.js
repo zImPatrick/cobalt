@@ -76,7 +76,7 @@ const fetchEncryptedHostFlags = async (fetch) => {
         }
     })
     .then(r => r.text());
-    
+
     const hostFlagsMatch = /encryptedHostFlags":"(.+?)"/.exec(embedResp);
     if (hostFlagsMatch?.length > 1) {
         encryptedHostFlags = hostFlagsMatch[1];
@@ -144,7 +144,7 @@ const cloneInnertube = async (customFetch, useSession, requestIP) => {
 
         innertubeRequestIp = requestIP;
         lastRefreshedAt = +new Date();
-        
+
         if (!useSession && env.customInnertubeClient === "WEB_EMBEDDED") {
             // WEB_EMBEDDED sometimes needs a property named `encryptedHostFlags`, which you
             // can seemingly only get by extracting it out of a player response
@@ -247,8 +247,8 @@ const getSubtitles = async (info, dispatcher, subtitleLang) => {
 }
 
 /**
- * @param {Innertube} yt 
- * @param {*} o 
+ * @param {Innertube} yt
+ * @param {*} o
  */
 const fetchPost = async (yt, o) => {
     const fixImageResolution = (imageUrl) => {
@@ -372,11 +372,10 @@ export default async function (o) {
         return await fetchPost(yt, o);
     }
 
-    let info;
-    try {
+    const fetchPlayer = (client) => {
         const args = {
             videoId: o.id,
-            client: innertubeClient,
+            client,
             parse: true,
             playbackContext: {
                 contentPlaybackContext: {
@@ -388,7 +387,7 @@ export default async function (o) {
             }
         };
 
-        if (innertubeClient === "WEB_EMBEDDED" && encryptedHostFlags) {
+        if (client === "WEB_EMBEDDED" && encryptedHostFlags) {
             args.playbackContext.contentPlaybackContext.encryptedHostFlags = encryptedHostFlags;
         }
 
@@ -398,10 +397,24 @@ export default async function (o) {
             };
         }
 
-        if (env.ytUseOnesie) {
-            info = await getBasicInfo(yt, args);
-        } else {
-            info = await yt.actions.execute("/player", args);
+        return env.ytUseOnesie
+            ? getBasicInfo(yt, args)
+            : yt.actions.execute("/player", args);
+    };
+
+    let info;
+    try {
+        info = await fetchPlayer(innertubeClient);
+
+        if (
+            // vision os and android vr are rated 13+ so made for kids videos will not play
+            ["VISIONOS", "ANDROID_VR"].includes(innertubeClient)
+            && info?.playability_status?.status === "UNPLAYABLE"
+            && info?.playability_status?.reason === "This video is not available"
+            && ["IOS", "ANDROID", "WEB"].includes(env.fallbackCustomInnertubeClient)
+        ) {
+            innertubeClient = env.fallbackCustomInnertubeClient;
+            info = await fetchPlayer(innertubeClient);
         }
     } catch (e) {
         if (e?.info) {
