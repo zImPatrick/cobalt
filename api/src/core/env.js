@@ -131,6 +131,7 @@ export const loadEnvs = (env = process.env) => {
         useSystemFFmpeg: env.USE_SYSTEM_FFMPEG === "1",
 
         customInnertubeClient: env.CUSTOM_INNERTUBE_CLIENT,
+        fallbackCustomInnertubeClient: env.FALLBACK_CUSTOM_INNERTUBE_CLIENT,
         ytSessionServer: env.YOUTUBE_SESSION_SERVER,
         ytSessionReloadInterval: 300,
         ytSessionInnertubeClient: env.YOUTUBE_SESSION_INNERTUBE_CLIENT,
