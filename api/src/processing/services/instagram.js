@@ -146,7 +146,26 @@ export default function instagram(obj) {
 
         let embedData = JSON.parse(data?.match(/"init",\[\],\[(.*?)\]\],/)[1]);
 
-        if (!embedData || !embedData?.contextJSON) return false;
+        if (!embedData) return false;
+
+        if (!embedData.contextJSON) {
+            // non-rich single-image embeds omit contextJSON and inline the image directly in the HTML
+            const embedTag = data.match(/<div\b[^>]*\bclass="[^"]*\bEmbed\b[^"]*"[^>]*>/)?.[0];
+            if (!embedData.isRichEmbed && !embedData.isSidecar && embedTag?.includes('data-media-type="GraphImage"')) {
+                const imageTag = data.match(/<img\b[^>]*\bclass="[^"]*\bEmbeddedMediaImage\b[^"]*"[^>]*>/)?.[0];
+                const imageUrl = imageTag?.match(/\bsrc="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+                if (imageUrl) {
+                    return {
+                        gql_data: {
+                            shortcode_media: {
+                                display_url: imageUrl,
+                            },
+                        },
+                    };
+                }
+            }
+            return false;
+        }
 
         embedData = JSON.parse(embedData.contextJSON);
         if (embedData.context.copyright_blocked) return;
