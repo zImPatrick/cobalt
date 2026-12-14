@@ -5,7 +5,9 @@ import { Green } from "../misc/console-text.js";
 import express from "express";
 
 const validateTunnel = (req, res) => {
-    if (!req.ip.endsWith('127.0.0.1')) {
+    const isLocal = req.ip?.endsWith('127.0.0.1')
+        || (req.socket.remoteAddress && req.socket.remoteAddress === req.socket.localAddress);
+    if (!isLocal) {
         res.sendStatus(403);
         return;
     }
