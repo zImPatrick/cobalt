@@ -14,15 +14,25 @@ const resolutions = {
 export default async function(o) {
     let quality = o.quality === "max" ? "2160" : o.quality;
 
-    let html = await fetch(`https://ok.ru/video/${o.id}`, {
+    const extractVideoData = (html) =>
+        html?.match(/<div data-module="OKVideo" .*? data-options="({.*?})"( .*?)>/)
+            ?.[1]
+            ?.replaceAll("&quot;", '"');
+
+    const fetchPage = (url) => fetch(url, {
         headers: { "user-agent": genericUserAgent }
     }).then(r => r.text()).catch(() => {});
 
+    let html = await fetchPage(`https://ok.ru/video/${o.id}`);
+
     if (!html) return { error: "fetch.fail" };
 
-    let videoData = html.match(/<div data-module="OKVideo" .*? data-options="({.*?})"( .*?)>/)
-                        ?.[1]
-                        ?.replaceAll("&quot;", '"');
+    let videoData = extractVideoData(html);
+
+    if (!videoData) {
+        html = await fetchPage(`https://ok.ru/videoembed/${o.id}`);
+        videoData = extractVideoData(html);
+    }
 
     if (!videoData) {
         return { error: "fetch.empty" };
