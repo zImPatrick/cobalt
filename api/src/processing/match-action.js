@@ -2,13 +2,13 @@ import createFilename from "./create-filename.js";
 
 import { createResponse } from "./request.js";
 import { audioIgnore } from "./service-config.js";
-import { createStream } from "../stream/manage.js";
+import { createProxyTunnels, createStream } from "../stream/manage.js";
 import { splitFilenameExtension } from "../misc/utils.js";
 import { convertLanguageCode } from "../misc/language-codes.js";
 
 const extraProcessingTypes = new Set(["merge", "remux", "mute", "audio", "gif"]);
 
-export default function({
+export default async function({
     r,
     host,
     audioFormat,
@@ -117,7 +117,7 @@ export default function({
                     }
                     params = {
                         picker: r.picker,
-                        url: createStream({
+                        url: await createStream({
                             service: "tiktok",
                             type: audioStreamType,
                             url: r.urls,
@@ -284,8 +284,16 @@ export default function({
         }
     }
 
+    const responseData = { ...defaultParams, ...params };
+
+    if (responseType === "tunnel") {
+        responseData.url = await createStream(responseData);
+    } else if (responseType === "local-processing") {
+        responseData.tunnel = await createProxyTunnels(responseData);
+    }
+
     return createResponse(
         responseType,
-        { ...defaultParams, ...params }
+        responseData
     );
 }

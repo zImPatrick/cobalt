@@ -2,7 +2,6 @@ import mime from "mime";
 import ipaddr from "ipaddr.js";
 
 import { apiSchema } from "./schema.js";
-import { createProxyTunnels, createStream } from "../stream/manage.js";
 
 export function createResponse(responseType, responseData) {
     const internalError = (code) => {
@@ -45,7 +44,7 @@ export function createResponse(responseType, responseData) {
 
             case "tunnel":
                 response = {
-                    url: createStream(responseData),
+                    url: responseData?.url,
                     filename: responseData?.filename
                 }
                 break;
@@ -54,7 +53,7 @@ export function createResponse(responseType, responseData) {
                 response = {
                     type: responseData?.type,
                     service: responseData?.service,
-                    tunnel: createProxyTunnels(responseData),
+                    tunnel: responseData?.tunnel,
 
                     output: {
                         type: mime.getType(responseData?.filename) || undefined,
