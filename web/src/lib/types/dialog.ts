@@ -1,4 +1,4 @@
-import type { CobaltFileUrlType } from "$lib/types/api";
+import type { CobaltFileUrlType, CobaltSaveRequestBody } from "$lib/types/api";
 import type { MeowbaltEmotions } from "$lib/types/meowbalt";
 
 export type DialogButton = {
@@ -37,6 +37,8 @@ type SmallDialog = Dialog & {
 type PickerDialog = Dialog & {
     type: "picker",
     items?: DialogPickerItem[],
+    audioFilename?: string,
+    request?: CobaltSaveRequestBody,
     buttons?: DialogButton[],
 };
 

@@ -1,8 +1,13 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
+
     import { device } from "$lib/device";
     import { t } from "$lib/i18n/translations";
+    import { createDialog } from "$lib/state/dialogs";
+    import { downloadPickerAll } from "$lib/picker-batch";
 
     import type { Optional } from "$lib/types/generic";
+    import type { CobaltSaveRequestBody } from "$lib/types/api";
     import type { DialogButton } from "$lib/types/dialog";
     import type { DialogPickerItem } from "$lib/types/dialog";
 
@@ -15,6 +20,8 @@
 
     export let id: string;
     export let items: Optional<DialogPickerItem[]> = undefined;
+    export let audioFilename: Optional<string> = undefined;
+    export let request: Optional<CobaltSaveRequestBody> = undefined;
     export let buttons: Optional<DialogButton[]> = undefined;
     export let dismissable = true;
 
@@ -29,6 +36,67 @@
     }
 
     let close: () => void;
+
+    let selected = new Set<number>();
+    let batchBusy = false;
+    let batchDone = 0;
+    let batchTotal = 0;
+    let batchController: AbortController | null = null;
+
+    $: canBatch = Boolean(request && items && items.length > 1);
+
+    const toggleSelect = (index: number) => {
+        if (batchBusy) return;
+        const next = new Set(selected);
+        if (next.has(index)) {
+            next.delete(index);
+        } else {
+            next.add(index);
+        }
+        selected = next;
+    };
+
+    const clearSelection = () => {
+        if (batchBusy || !selected.size) return;
+        selected = new Set();
+    };
+
+    onDestroy(() => batchController?.abort());
+
+    const downloadAll = async () => {
+        if (!items || !request || batchBusy) return;
+        batchBusy = true;
+        batchController = new AbortController();
+        const { signal } = batchController;
+        const indices = selected.size > 0 ? [...selected] : undefined;
+
+        try {
+            await downloadPickerAll(items, request, (done, total) => {
+                batchDone = done;
+                batchTotal = total;
+            }, signal, audioFilename, indices);
+        } catch (e) {
+            if (signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return;
+            createDialog({
+                id: "picker-batch-error",
+                type: "small",
+                meowbalt: "error",
+                bodyText: $t("error.picker.batch"),
+                buttons: [
+                    {
+                        text: $t("button.gotit"),
+                        main: true,
+                        action: () => {},
+                    },
+                ],
+            });
+        } finally {
+            batchBusy = false;
+            batchDone = 0;
+            batchTotal = 0;
+            batchController = null;
+        }
+    }
 </script>
 
 <DialogContainer {id} {dismissable} bind:close>
@@ -51,18 +119,90 @@
             {#if items}
                 {#each items as item, i}
                     {#if item?.url}
-                        <PickerItem {item} number={i + 1} />
+                        <PickerItem
+                            {item}
+                            number={i + 1}
+                            selectable={canBatch}
+                            selected={selected.has(i)}
+                            selectionActive={selected.size > 0}
+                            disabled={batchBusy}
+                            ontoggle={() => toggleSelect(i)}
+                        />
                     {/if}
                 {/each}
             {/if}
         </div>
-        {#if buttons}
-            <DialogButtons {buttons} closeFunc={close} />
+        {#if canBatch || buttons}
+            <div class="picker-actions">
+                {#if canBatch}
+                    <div class="batch-row">
+                        <button
+                            type="button"
+                            class="button elevated download-all"
+                            disabled={batchBusy}
+                            on:click={downloadAll}
+                        >
+                            {#if selected.size > 0}
+                                {$t("button.download.selected")}{batchBusy && batchTotal ? ` (${batchDone}/${batchTotal})` : ` (${selected.size})`}
+                            {:else}
+                                {$t("button.download.all")}{batchBusy && batchTotal ? ` (${batchDone}/${batchTotal})` : ""}
+                            {/if}
+                        </button>
+                        {#if selected.size > 0}
+                            <button
+                                type="button"
+                                class="button elevated batch-clear"
+                                disabled={batchBusy}
+                                on:click={clearSelection}
+                            >
+                                {$t("button.clear")}
+                            </button>
+                        {/if}
+                    </div>
+                {/if}
+                {#if buttons}
+                    <DialogButtons {buttons} closeFunc={close} />
+                {/if}
+            </div>
         {/if}
     </div>
 </DialogContainer>
 
 <style>
+    .picker-actions {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--padding) / 2);
+    }
+
+    .batch-row {
+        width: 100%;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: calc(var(--padding) / 2);
+    }
+
+    .download-all {
+        flex: 1;
+        min-width: 0;
+        min-height: 40px;
+        transition: 0.2s opacity;
+    }
+
+    .batch-clear {
+        min-height: 40px;
+        flex-shrink: 0;
+        transition: 0.2s opacity;
+    }
+
+    .download-all[disabled],
+    .batch-clear[disabled] {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
     .picker-dialog {
         --picker-item-size: 120px;
         --picker-item-gap: 4px;
@@ -108,6 +248,7 @@
 
     .picker-body {
         overflow-y: scroll;
+        overscroll-behavior: contain;
         display: grid;
         justify-items: center;
         grid-template-columns: 1fr 1fr 1fr 1fr;
@@ -122,7 +263,8 @@
         max-width: calc(var(--picker-item-area) * 3);
     }
 
-    :global(.picker-item) {
+    :global(.picker-item),
+    :global(.picker-item-wrap) {
         width: var(--picker-item-size);
         height: var(--picker-item-size);
     }
