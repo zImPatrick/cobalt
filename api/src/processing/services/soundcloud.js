@@ -114,7 +114,7 @@ export default async function(obj) {
         return { error: "content.paid" };
     }
 
-    if (!json.media?.transcodings || !json.media?.transcodings.length === 0) {
+    if (!json.media?.transcodings?.length) {
         return { error: "fetch.empty" };
     }
 
@@ -137,8 +137,18 @@ export default async function(obj) {
         bestAudio = "m4a";
     }
 
-    if (!selectedStream) {
+    const emptyStreamError = () => {
+        const hasAnyDRMTranscodings = json.media.transcodings
+            .some(transcoding => transcoding?.format?.protocol?.includes("encrypted"));
+        if (hasAnyDRMTranscodings) {
+            return { error: "soundcloud.maybe_drm" };
+        }
+
         return { error: "fetch.empty" };
+    }
+
+    if (!selectedStream) {
+        return emptyStreamError();
     }
 
     const fileUrl = new URL(selectedStream.url);
@@ -150,13 +160,7 @@ export default async function(obj) {
                      .catch(() => {});
 
     if (!file) {
-        const hasAnyDRMTranscodings = json.media.transcodings
-            .some(transcoding => transcoding?.format?.protocol?.endsWith("encrypted-hls"));
-        if (hasAnyDRMTranscodings) {
-            return { error: "soundcloud.maybe_drm" };
-        }
-        
-        return { error: "fetch.empty" };
+        return emptyStreamError();
     }
 
     const artist = json.user?.username?.trim();
