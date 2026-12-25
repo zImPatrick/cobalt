@@ -205,7 +205,7 @@ export default function instagram(obj) {
                 'X-FB-LSD': lsd,
                 'X-CSRFToken': csrf,
                 'X-Bloks-Version-Id': getObjectFromEntries('WebBloksVersioningID', html)?.versioningID,
-                'x-asbd-id': 129477,
+                'x-asbd-id': 359341,
                 cookie: anon_cookie
             },
             body: {
@@ -255,7 +255,7 @@ export default function instagram(obj) {
                     __relay_internal__pv__PolarisMultiCaptionCarouselEnabledrelayprovider: true,
                 }),
                 server_timestamps: true,
-                doc_id: '28077897148546091'
+                doc_id: '29641731862165017'
             }).toString()
         });
 
@@ -263,6 +263,41 @@ export default function instagram(obj) {
         if (!json) return;
 
         return json?.data?.xdt_api__v1__media__shortcode__web_info?.items[0];
+    }
+
+    async function requestGQLThroughRouteDefinition(id, cookie) {
+        const { headers, body } = await getGQLParams(id);
+
+        const req = await fetch('https://www.instagram.com/ajax/route-definition/', {
+            method: 'POST',
+            dispatcher,
+            headers: {
+                ...embedHeaders,
+                ...headers,
+                cookie,
+                'content-type': 'application/x-www-form-urlencoded',
+                'X-Ig-D': 'www',
+                'X-Ig-Max-Touch-Points': 0,
+            },
+            body: new URLSearchParams({
+                'route_url': `/p/${id}/`,
+                trace_policy: 'polaris.postPage',
+                ...body,
+            }),
+        });
+        
+        const content = await req.text();
+        const chunks = content.split("for (;;);");
+        
+        let parsedPreloaderChunk;
+        for (const chunk of chunks) {
+            if (chunk.includes("xig_polaris_media\":{") && chunk.includes(id)) {
+                // this is probably the right chunk
+                parsedPreloaderChunk = JSON.parse(chunk);
+            }
+        }
+
+        return parsedPreloaderChunk?.result?.result?.data?.xig_polaris_media?.if_not_gated_logged_out;
     }
 
     async function getErrorContext(id) {
@@ -456,6 +491,10 @@ export default function instagram(obj) {
             // mobile api (no cookie, cookie)
             if (media_id && !hasData(data)) data = await requestMobileApi(media_id);
             if (media_id && cookie && !hasData(data)) data = await requestMobileApi(media_id, { cookie });
+
+            // web app via navigation
+            if (!hasData(data)) data = await requestGQLThroughRouteDefinition(id);
+            if (!hasData(data) && cookie) data = await requestGQLThroughRouteDefinition(id, cookie);
 
             // web app graphql api (no cookie, cookie)
             if (!hasData(data)) data = await requestGQL(id);
