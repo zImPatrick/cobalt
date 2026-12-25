@@ -47,18 +47,19 @@ export default class RedisStore extends Store {
 
         const options = exp_sec > 0 ? { EX: exp_sec } : undefined;
 
+        let transaction = this.#client.multi();
         if (val instanceof Buffer) {
-            await this.#client.set(
+            transaction = transaction.set(
                 this.#keyOf(key) + '_t',
                 'b',
                 options
             );
         }
 
-        await this.#client.set(
+        await transaction.set(
             this.#keyOf(key),
             val,
             options
-        );
+        ).exec();
     }
 }
