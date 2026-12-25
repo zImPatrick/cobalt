@@ -106,6 +106,7 @@ export default function({
                 case "snapchat":
                 case "bsky":
                 case "youtube":
+                case "reddit":
                     params = { picker: r.picker };
                     break;
 

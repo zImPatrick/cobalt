@@ -1,6 +1,7 @@
 import { resolveRedirectingURL } from "../url.js";
 import { genericUserAgent, env } from "../../config.js";
 import { getCookie, updateCookieValues } from "../cookie/manager.js";
+import { createStream } from "../../stream/manage.js";
 
 const GQL_POST_INFO_BY_ID = "029254c4fff5c4ad291436e86b748eba21f70ac9aadb0014d4be6daee9b07255";
 
@@ -131,6 +132,43 @@ async function fetchJsonAPI(params, accessToken, dispatcher) {
         typeId: "redirect",
         urls: data.url,
         filename: `reddit_${sourceId}.gif`,
+    }
+
+    if (data.gallery_data?.items) {
+        return {
+            picker: await Promise.all(data.gallery_data.items.map(async (gi, i) => {
+                const url = URL.parse(data.media_metadata?.[gi.media_id]?.s?.u);
+                if (!url) return null;
+
+                if (url.hostname == "preview.redd.it") {
+                    url.search = "";
+                    url.hostname = "i.redd.it";
+                }
+
+                const extension = url.pathname.split(".").at(-1) ?? "png";
+                const proxiedImage = await createStream({
+                    service: "reddit",
+                    type: "proxy",
+                    url: url.toString(),
+                    // assume png, the old api doesn't tell you
+                    filename: `reddit_${sourceId}_${i + 1}.${extension}`,
+                });
+
+                return {
+                    type: "photo",
+                    url: proxiedImage,
+                }
+            })).then(items => items.filter(i => i)),
+        }
+    }
+
+    if (data.post_hint == "image" && data.url.startsWith("https://i.redd.it/")) {
+        const extension = data.url.split(".").at(-1).split("?").at(0) ?? "png";
+        return {
+            urls: data.url,
+            isPhoto: true,
+            filename: `reddit_${sourceId}.${extension}`
+        }
     }
 
     if (!data.secure_media?.reddit_video)
@@ -269,6 +307,49 @@ async function fetchFromGQL(params, accessToken, dispatcher) {
                 typeId: "redirect",
                 urls: bestQuality.url,
                 filename: `reddit_${downloadName}.gif`
+            }
+        }
+    }
+
+    // galleries
+    if (postData?.gallery?.items) {
+        return {
+            picker: await Promise.all(postData.gallery.items.map(async (gi, i) => {
+                const extension = URL.parse(gi.media.url)?.pathname?.split(".")?.[1] ?? "png";
+                const proxiedImage = await createStream({
+                    service: "reddit",
+                    type: "proxy",
+                    url: gi.media.url,
+                    filename: `reddit_${downloadName}_${i + 1}.${extension}`,
+                });
+
+                return {
+                    type: "photo",
+                    url: proxiedImage,
+                }
+            })),
+        }
+    }
+
+    // normal images
+    if (postData.media?.typeHint == "IMAGE" && postData.media.still) {
+        const pm = postData.media.still;
+        const bestQuality = pm.source ?? pm.xxxlarge ?? pm.xxlarge ?? pm.xlarge ?? pm.large
+            ?? pm.medium ?? pm.small;
+        
+        if (bestQuality.url) {
+            const url = URL.parse(bestQuality.url);
+            if (url.hostname == "preview.redd.it") {
+                url.hostname = "i.redd.it";
+                url.searchParams.delete("s");
+                url.searchParams.delete("auto");
+            }
+
+            const extension = url.pathname.split(".").at(-1);
+            return {
+                urls: url.toString(),
+                isPhoto: true,
+                filename: `reddit_${downloadName}.${extension}`,
             }
         }
     }
