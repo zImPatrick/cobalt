@@ -147,16 +147,19 @@ export default async function(obj) {
         let imageLinks = await Promise.all(images
             .map(i => i.imageURL.urlList.find(p => p.includes(".jpeg?")))
             .map(async (url, i) => {
-                if (obj.alwaysProxy) url = await createStream({
+                const proxiedImage = await createStream({
                     service: "tiktok",
                     type: "proxy",
                     url,
                     filename: `${filenameBase}_photo_${i + 1}.jpg`
-                })
+                });
+
+                if (obj.alwaysProxy) url = proxiedImage;
 
                 return {
                     type: "photo",
-                    url
+                    url,
+                    thumb: proxiedImage,
                 }
             }));
 
