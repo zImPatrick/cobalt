@@ -371,25 +371,29 @@ export default function instagram(obj) {
 
                     let itemExt = type === "video" ? "mp4" : "jpg";
 
-                    let proxyFile;
-                    if (alwaysProxy) proxyFile = await createStream({
+                    let thumbPromise = createStream({
+                        service: "instagram",
+                        type: "proxy",
+                        url: e.node?.display_url,
+                        filename: `instagram_${id}_${i + 1}.jpg`
+                    });
+
+                    let proxyFilePromise;
+                    if (alwaysProxy) proxyFilePromise = createStream({
                         service: "instagram",
                         type: "proxy",
                         url,
                         filename: `instagram_${id}_${i + 1}.${itemExt}`
                     });
 
+                    const [ thumb, proxyFile ] = await Promise.all([ thumbPromise, proxyFilePromise ]);
+
                     return {
                         type,
                         url: proxyFile || url,
                         /* thumbnails have `Cross-Origin-Resource-Policy`
                         ** set to `same-origin`, so we need to proxy them */
-                        thumb: await createStream({
-                            service: "instagram",
-                            type: "proxy",
-                            url: e.node?.display_url,
-                            filename: `instagram_${id}_${i + 1}.jpg`
-                        })
+                        thumb: thumb,
                     }
                 }));
 
@@ -429,25 +433,29 @@ export default function instagram(obj) {
                         url = video.url;
                     }
 
-                    let proxyFile;
-                    if (alwaysProxy) proxyFile = await createStream({
+                    let thumbPromise = createStream({
+                        service: "instagram",
+                        type: "proxy",
+                        url: imageUrl,
+                        filename: `instagram_${id}_${i + 1}.jpg`
+                    });
+                    
+                    let proxyFilePromise;
+                    if (alwaysProxy) proxyFilePromise = createStream({
                         service: "instagram",
                         type: "proxy",
                         url,
                         filename: `instagram_${id}_${i + 1}.${itemExt}`
                     });
 
+                    const [ thumb, proxyFile ] = await Promise.all([ thumbPromise, proxyFilePromise ]);
+
                     return {
                         type,
                         url: proxyFile || url,
                         /* thumbnails have `Cross-Origin-Resource-Policy`
                         ** set to `same-origin`, so we need to always proxy them */
-                        thumb: await createStream({
-                            service: "instagram",
-                            type: "proxy",
-                            url: imageUrl,
-                            filename: `instagram_${id}_${i + 1}.jpg`
-                        })
+                        thumb: thumb,
                     }
                 }));
 
