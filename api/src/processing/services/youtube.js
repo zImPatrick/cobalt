@@ -794,6 +794,20 @@ export default async function (o) {
                 video = video.url;
                 audio = audio.url;
             }
+
+            try {
+                // temp hack: fexp 52227522 seems to break playback on visionos. try detecting and
+                // trigger a retry if its the case; this will be removed once visionos is fully dead
+                if (
+                    innertubeClient == "VISIONOS"
+                    && URL.parse(video)?.searchParams?.get("fexp")?.includes("52227522")
+                ) {
+                    lastRefreshedAt = +new Date(0);
+
+                    // there's not a proper error for it so.. just throw an api error for now?
+                    return { error: "youtube.api_error", retry: true };
+                }
+            } catch {}
         }
 
         filenameAttributes.qualityLabel = `${resolution}p`;
