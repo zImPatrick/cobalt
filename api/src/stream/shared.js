@@ -46,12 +46,13 @@ export function getHeaders(service) {
 
 export function pipe(from, to, done) {
     from.on('error', done)
+        .on('end', done)
         .on('close', done);
 
     to.on('error', done)
       .on('close', done);
 
-    from.pipe(to);
+    from.pipe(to, { end: false });
 }
 
 export async function estimateTunnelLength(streamInfo, multiplier = 1.1) {

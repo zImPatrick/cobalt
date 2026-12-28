@@ -8,6 +8,23 @@ const min = (a, b) => a < b ? a : b;
 
 const serviceNeedsChunks = new Set(["youtube", "vk", "bilibili"]);
 
+function getTotalSize(headers) {
+    const contentRange = typeof headers.get === 'function'
+        ? headers.get('content-range')
+        : headers['content-range'];
+
+    if (contentRange) {
+        const total = contentRange.split('/')?.[1];
+        if (total && /^\d+$/.test(total)) {
+            return total;
+        }
+    }
+
+    return typeof headers.get === 'function'
+        ? headers.get('content-length')
+        : headers['content-length'];
+}
+
 async function* readChunks(streamInfo, size) {
     let read = 0n, chunksSinceTransplant = 0;
     while (read < size) {
@@ -15,10 +32,11 @@ async function* readChunks(streamInfo, size) {
             throw new Error("controller aborted");
         }
 
+        const rangeEnd = min(read + CHUNK_SIZE, size - 1n);
         const chunk = await request(streamInfo.url, {
             headers: {
                 ...getHeaders(streamInfo.service),
-                Range: `bytes=${read}-${read + CHUNK_SIZE}`
+                Range: `bytes=${read}-${rangeEnd}`
             },
             dispatcher: streamInfo.dispatcher,
             signal: streamInfo.controller.signal,
@@ -26,6 +44,7 @@ async function* readChunks(streamInfo, size) {
         });
 
         if (chunk.statusCode === 403 && chunksSinceTransplant >= 3 && streamInfo.transplant) {
+            await chunk.body.dump().catch(() => {});
             chunksSinceTransplant = 0;
             try {
                 await streamInfo.transplant(streamInfo.dispatcher);
@@ -33,10 +52,16 @@ async function* readChunks(streamInfo, size) {
             } catch {}
         }
 
+        if (![200, 206].includes(chunk.statusCode)) {
+            await chunk.body.dump().catch(() => {});
+            closeRequest(streamInfo.controller);
+            return;
+        }
+
         chunksSinceTransplant++;
 
         const expected = min(CHUNK_SIZE, size - read);
-        const received = BigInt(chunk.headers['content-length']);
+        const received = BigInt(chunk.headers['content-length'] || 0);
 
         if (received < expected / 2n) {
             closeRequest(streamInfo.controller);
@@ -58,11 +83,15 @@ async function handleChunkedStream(streamInfo, res) {
         let req, attempts = 3;
         while (attempts--) {
             req = await fetch(streamInfo.url, {
-                headers: getHeaders(streamInfo.service),
-                method: 'HEAD',
+                headers: {
+                    ...getHeaders(streamInfo.service),
+                    Range: 'bytes=0-0'
+                },
+                method: 'GET',
                 dispatcher: streamInfo.dispatcher,
                 signal
             });
+            await req.body?.cancel().catch(() => {});
 
             streamInfo.url = req.url;
             if (req.status === 403 && streamInfo.transplant) {
@@ -74,10 +103,12 @@ async function handleChunkedStream(streamInfo, res) {
             } else break;
         }
 
-        const size = BigInt(req.headers.get('content-length'));
+        const totalSize = getTotalSize(req.headers);
+        const size = totalSize ? BigInt(totalSize) : 0n;
 
         if (![200, 206].includes(req.status) || !size) {
             globalThis.FORCE_RESET_INNERTUBE_PLAYER = true;
+            res.status(req.status >= 400 ? req.status : 502);
             return cleanup();
         }
 
@@ -94,13 +125,6 @@ async function handleChunkedStream(streamInfo, res) {
 
         const contentType = req.headers.get('content-type');
         if (contentType) res.setHeader('content-type', contentType);
-
-        let totalSize = req.headers.get('content-length');
-        if (req.headers.has('content-range')) {
-            const range = req.headers.get('content-range');
-            const size = range.split("/")?.[1];
-            if (size) totalSize = size;
-        }
         if (totalSize) res.setHeader('content-length', totalSize);
 
         pipe(stream, res, cleanup);
@@ -182,18 +206,22 @@ export async function probeInternalTunnel(streamInfo) {
             });
         }
 
+        const useRangeProbe = serviceNeedsChunks.has(streamInfo.service);
         const response = await request(streamInfo.url, {
-            method: 'HEAD',
-            headers,
+            method: useRangeProbe ? 'GET' : 'HEAD',
+            headers: useRangeProbe
+                ? { ...headers, Range: 'bytes=0-0' }
+                : headers,
             dispatcher: streamInfo.dispatcher,
             signal,
             maxRedirections: 16
         });
+        await response.body?.dump().catch(() => {});
 
-        if (response.statusCode !== 200)
-            throw "status is not 200 OK";
+        if (![200, 206].includes(response.statusCode))
+            throw "status is not 200 OK or 206 Partial Content";
 
-        const size = +response.headers['content-length'];
+        const size = +getTotalSize(response.headers);
         if (isNaN(size))
             throw "content-length is not a number";
 
